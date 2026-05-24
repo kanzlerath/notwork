@@ -1,0 +1,8 @@
+numpy
+opencv-python
+pillow
+torch
+torchvision
+ultralytics==8.2.103
+torchreid
+gdown

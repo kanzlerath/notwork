@@ -1,0 +1,3000 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wildtrack Re-ID Viewer</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --panel: #ffffff;
+      --panel-strong: #ffffff;
+      --ink: #1d1d1f;
+      --muted: #6e6e73;
+      --soft: #8e8e93;
+      --line: #d2d2d7;
+      --line-soft: #e5e5ea;
+      --accent: #007aff;
+      --accent-weak: #e8f2ff;
+      --danger: #ff3b30;
+      --shadow: 0 16px 40px rgba(0, 0, 0, .06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      overflow-x: hidden;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      min-height: 100vh;
+      transition: grid-template-columns .22s ease;
+    }
+    body.panel-collapsed .layout {
+      grid-template-columns: 0 minmax(0, 1fr);
+    }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+      padding: 18px;
+      border-right: 1px solid var(--line-soft);
+      background: rgba(251, 251, 253, 0.86);
+      backdrop-filter: saturate(180%) blur(18px);
+      transition: transform .22s ease, opacity .22s ease;
+    }
+    body.panel-collapsed .sidebar {
+      transform: translateX(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .content {
+      min-width: 0;
+      padding: 16px 18px 22px;
+    }
+    h1, h2 { margin: 0; }
+    h1 {
+      font-size: 22px;
+      line-height: 1.14;
+      letter-spacing: 0;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-size: 12px;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 650;
+    }
+    .section {
+      padding: 14px 0;
+      margin: 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .section:first-child {
+      padding-top: 0;
+    }
+    .section:last-child {
+      border-bottom: 0;
+    }
+    .side-group {
+      border-bottom: 1px solid var(--line-soft);
+      padding: 6px 0;
+    }
+    .side-group:last-child {
+      border-bottom: 0;
+    }
+    .side-group summary {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      list-style: none;
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .side-group summary::-webkit-details-marker {
+      display: none;
+    }
+    .side-group summary::after {
+      content: "⌄";
+      color: var(--soft);
+      transition: transform .16s ease;
+    }
+    .side-group[open] summary::after {
+      transform: rotate(180deg);
+    }
+    .summary-stack {
+      min-width: 0;
+      display: grid;
+      gap: 2px;
+    }
+    .summary-title {
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    .summary-meta {
+      color: var(--soft);
+      font-size: 12px;
+      font-weight: 560;
+      line-height: 1.25;
+    }
+    .side-group-body {
+      padding: 8px 0 12px;
+    }
+    .control-note {
+      margin: -4px 0 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .section-label {
+      display: block;
+      margin: 0 0 6px;
+      font-size: 12px;
+      color: var(--soft);
+      font-weight: 560;
+    }
+    .field, button {
+      width: 100%;
+      border-radius: 9px;
+      border: 1px solid var(--line-soft);
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .field {
+      background: rgba(255,255,255,.9);
+      margin-bottom: 10px;
+      color: var(--ink);
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    select.field {
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
+      background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+      padding-right: 30px;
+    }
+    .field:focus {
+      border-color: rgba(0, 122, 255, .55);
+      box-shadow: 0 0 0 4px rgba(0, 122, 255, .12);
+      background: #fff;
+    }
+    button {
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+      margin-bottom: 10px;
+      border-color: transparent;
+      font-weight: 590;
+      transition: background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(0, 122, 255, .16);
+    }
+    button.alt {
+      background: rgba(255,255,255,.85);
+      color: var(--ink);
+      border-color: var(--line-soft);
+    }
+    button.alt:hover:not(:disabled) {
+      box-shadow: 0 8px 20px rgba(0, 0, 0, .06);
+    }
+    .button-like {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: rgba(255,255,255,.85);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .button-like.disabled {
+      pointer-events: none;
+      opacity: .45;
+    }
+    button.secondary-action {
+      background: #f2f2f7;
+      color: var(--ink);
+      border-color: var(--line-soft);
+    }
+    button:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+    .inline-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .compact-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .app-subtitle {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .hintless {
+      display: none;
+    }
+    .table-wrap {
+      max-height: 340px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .journal-panel .table-wrap {
+      max-height: calc(100vh - 178px);
+      border-color: var(--line-soft);
+      box-shadow: var(--shadow);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line-soft);
+      text-align: left;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #fff;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    td:last-child {
+      white-space: normal;
+    }
+    .workspace-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .workspace-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .workspace-title h2 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--ink);
+    }
+    .workspace-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: rgba(255,255,255,.72);
+    }
+    .workspace-tab {
+      width: auto;
+      margin: 0;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      border-color: transparent;
+      font-size: 13px;
+      box-shadow: none;
+    }
+    .workspace-tab.active {
+      background: var(--ink);
+      color: #fff;
+    }
+    .workspace-view {
+      display: none;
+    }
+    .workspace-view.active {
+      display: block;
+    }
+    .workspace-view.training-panel {
+      display: none;
+    }
+    .workspace-view.training-panel.active {
+      display: grid;
+    }
+    .title-stack {
+      display: grid;
+      gap: 5px;
+    }
+    .tool-btn {
+      width: auto;
+      margin: 0;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      background: rgba(255,255,255,.86);
+      color: var(--ink);
+      border-color: transparent;
+    }
+    .tool-btn.active {
+      background: var(--ink);
+      color: #fff;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+      margin: 0;
+      border-radius: 10px;
+      background: rgba(255,255,255,.86);
+      color: var(--ink);
+      border-color: var(--line-soft);
+      font-size: 19px;
+      line-height: 1;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line-soft);
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: rgba(255,255,255,.86);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #34c759;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .outputs-panel {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+      min-width: 0;
+    }
+    .journal-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .journal-head-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .output-limit {
+      width: auto;
+      min-width: 108px;
+      margin: 0;
+      padding: 6px 26px 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--ink);
+    }
+    .output-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      width: max-content;
+      max-width: 100%;
+      padding: 4px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: rgba(255,255,255,.72);
+    }
+    .output-tab-btn {
+      width: auto;
+      margin: 0;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      border-color: transparent;
+      font-size: 13px;
+      box-shadow: none;
+    }
+    .output-tab-btn.active {
+      background: var(--ink);
+      color: #fff;
+    }
+    .output-tab-panel {
+      display: none;
+      gap: 12px;
+      min-width: 0;
+    }
+    .output-tab-panel.active {
+      display: grid;
+    }
+    .stat {
+      border: 1px solid var(--line-soft);
+      border-radius: 11px;
+      background: rgba(255,255,255,.7);
+      padding: 10px 12px;
+      box-shadow: 0 1px 0 rgba(255,255,255,.8) inset;
+    }
+    .stat-value {
+      display: block;
+      font-size: 21px;
+      line-height: 1.05;
+      font-weight: 700;
+    }
+    .stat-label {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .output-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(96px, 1fr));
+      gap: 10px;
+      min-width: 0;
+    }
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(82px, 1fr));
+      gap: 8px;
+      min-width: 0;
+    }
+    .analysis-grid .stat {
+      padding: 8px 10px;
+    }
+    .analysis-grid .stat-value {
+      font-size: 17px;
+    }
+    .pair-review {
+      display: grid;
+      gap: 12px;
+    }
+    .pair-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+    }
+    .pair-stat {
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: rgba(255,255,255,.7);
+      padding: 8px 10px;
+      min-width: 0;
+    }
+    .pair-stat strong {
+      display: block;
+      font-size: 16px;
+      line-height: 1.1;
+    }
+    .pair-stat span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .pair-note {
+      border: 1px solid rgba(255, 149, 0, .26);
+      border-radius: 8px;
+      background: rgba(255, 149, 0, .08);
+      color: #6f4a00;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .pair-review-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .pair-run-select {
+      width: min(420px, 100%);
+      margin: 0;
+      display: none;
+    }
+    .run-select {
+      width: min(520px, 100%);
+      margin: 0;
+    }
+    .comparison-panel {
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+    }
+    .comparison-row {
+      display: grid;
+      grid-template-columns: minmax(160px, 1fr) minmax(160px, 2fr) 72px 72px 72px 72px;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: rgba(255,255,255,.72);
+      font-size: 12px;
+    }
+    .comparison-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: #e6e8ec;
+      overflow: hidden;
+    }
+    .comparison-fill {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+    .chart-grid {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      min-width: 0;
+    }
+    .chart-box {
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: rgba(255,255,255,.72);
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    .mini-bars {
+      height: 130px;
+      display: flex;
+      align-items: end;
+      gap: 4px;
+    }
+    .mini-bar {
+      flex: 1;
+      min-width: 4px;
+      border-radius: 4px 4px 0 0;
+      background: var(--accent);
+      opacity: .86;
+    }
+    .count-row {
+      display: grid;
+      grid-template-columns: 92px 1fr 42px;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .report-panel {
+      display: grid;
+      gap: 10px;
+    }
+    .report-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .report-frame {
+      width: 100%;
+      min-height: 720px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .pair-filter-group {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: rgba(255,255,255,.74);
+    }
+    .pair-filter {
+      width: auto;
+      margin: 0;
+      padding: 6px 9px;
+      border-radius: 7px;
+      color: var(--muted);
+      background: transparent;
+      border-color: transparent;
+      font-size: 12px;
+      box-shadow: none;
+    }
+    .pair-filter.active {
+      background: var(--ink);
+      color: #fff;
+    }
+    .match-pair-preview {
+      min-height: 260px;
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(230px, .8fr);
+      border: 1px solid var(--line-soft);
+      border-radius: 11px;
+      overflow: hidden;
+      background: rgba(255,255,255,.82);
+      box-shadow: var(--shadow);
+    }
+    .match-pair-preview-media {
+      display: grid;
+      place-items: center;
+      background: #f2f2f4;
+    }
+    .match-pair-preview-media img {
+      width: 100%;
+      height: 100%;
+      max-height: 430px;
+      object-fit: contain;
+      display: block;
+    }
+    .match-pair-preview-info {
+      padding: 14px;
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .match-pair-preview-title {
+      color: var(--ink);
+      font-size: 17px;
+      font-weight: 750;
+    }
+    .pair-kv {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 6px 10px;
+    }
+    .pair-kv span:nth-child(odd) {
+      color: var(--soft);
+    }
+    .pair-kv strong {
+      min-width: 0;
+      word-break: break-word;
+    }
+    .pair-frame-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .pair-frame-link:hover {
+      text-decoration: underline;
+    }
+    .pair-frame-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .pair-frame-actions a {
+      width: auto;
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      padding: 6px 9px;
+      color: var(--ink);
+      background: rgba(255,255,255,.76);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 650;
+    }
+    .match-pair-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+      max-height: 360px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+    button.match-pair {
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(255,255,255,.78);
+      color: var(--ink);
+      display: grid;
+      margin: 0;
+      padding: 0;
+      text-align: left;
+      box-shadow: none;
+    }
+    button.match-pair.active {
+      border-color: rgba(0, 122, 255, .72);
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, .14);
+    }
+    .match-pair img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 2 / 1.25;
+      object-fit: cover;
+      background: #f2f2f4;
+    }
+    .match-pair-meta {
+      display: grid;
+      gap: 3px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .match-pair-title {
+      color: var(--ink);
+      font-weight: 650;
+    }
+    .empty-state {
+      border: 1px dashed var(--line);
+      border-radius: 11px;
+      padding: 18px;
+      color: var(--muted);
+      background: rgba(255,255,255,.64);
+      font-size: 13px;
+    }
+    .match-pair-preview > .empty-state {
+      grid-column: 1 / -1;
+      align-self: stretch;
+      display: grid;
+      place-items: center;
+    }
+    .files-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .file-card {
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: rgba(255,255,255,.74);
+      padding: 10px 12px;
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .file-card strong {
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .file-card code {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      direction: rtl;
+      text-align: left;
+    }
+    .calibration-list {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .training-panel {
+      display: grid;
+      gap: 14px;
+    }
+    .training-controls {
+      display: grid;
+      grid-template-columns: minmax(260px, .9fr) minmax(280px, 1.1fr);
+      gap: 12px;
+    }
+    .training-controls .stat {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+    }
+    .training-flow {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .training-step {
+      border: 1px solid var(--line-soft);
+      border-radius: 11px;
+      padding: 12px;
+      background: rgba(255,255,255,.74);
+    }
+    .training-step strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+    .training-step span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .training-dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+      gap: 12px;
+    }
+    .training-metrics {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .training-loss-chart {
+      grid-column: 1 / -1;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      padding: 10px;
+      background: rgba(255,255,255,.78);
+    }
+    .progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--line-soft);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width .2s ease;
+    }
+    .dataset-bars {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .dataset-bar {
+      display: grid;
+      grid-template-columns: 78px 1fr 54px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dataset-bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--line-soft);
+      overflow: hidden;
+    }
+    .dataset-bar-fill {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: var(--ink);
+    }
+    .train-log {
+      min-height: 340px;
+      max-height: 520px;
+      overflow: auto;
+      margin: 0;
+      padding: 12px;
+      border-radius: 11px;
+      background: #111;
+      color: #e7e7e7;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+    }
+    .calibration-row {
+      display: grid;
+      grid-template-columns: 58px 1fr 52px;
+      align-items: center;
+      gap: 8px;
+    }
+    .calibration-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--line-soft);
+      overflow: hidden;
+    }
+    .calibration-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+    .output-path {
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      direction: rtl;
+      text-align: left;
+    }
+    .outputs-panel .table-wrap {
+      max-height: 280px;
+      border-color: var(--line-soft);
+      box-shadow: var(--shadow);
+    }
+    .secondary-title {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .meta {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+      white-space: pre-line;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .frame-indicator {
+      font-size: 15px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .camera-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(360px, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+    .camera-card {
+      background: var(--panel);
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+    .camera-card:hover {
+      border-color: #b8c7d9;
+      transform: translateY(-1px);
+    }
+    .camera-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(0, 122, 255, .16), 0 16px 40px rgba(0,0,0,.08);
+    }
+    .camera-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px 0;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .camera-title-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .camera-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .camera-count {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .camera-expand-btn {
+      width: 30px;
+      height: 30px;
+      display: inline-grid;
+      place-items: center;
+      margin: 0;
+      padding: 0;
+      border-radius: 8px;
+      border-color: var(--line-soft);
+      background: rgba(255,255,255,.86);
+      color: var(--ink);
+      font-size: 17px;
+      line-height: 1;
+      box-shadow: none;
+    }
+    .camera-expand-btn:hover:not(:disabled) {
+      transform: none;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, .08);
+      border-color: rgba(0, 122, 255, .32);
+    }
+    .camera-stage {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      margin: 10px 12px;
+      background: #212421;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .camera-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #212421;
+    }
+    .box {
+      position: absolute;
+      border: 2px solid #34c759;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.25) inset;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .label {
+      position: absolute;
+      top: -24px;
+      left: 0;
+      max-width: 280px;
+      background: rgba(28, 28, 30, 0.92);
+      color: #f5f5f7;
+      font-size: 12px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .camera-meta {
+      padding: 0 12px 12px;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: pre-line;
+    }
+    .view-focus .camera-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .view-focus .camera-card {
+      display: none;
+      cursor: default;
+    }
+    .view-focus .camera-card.selected {
+      display: block;
+    }
+    .view-focus .camera-stage {
+      height: calc(100vh - 214px);
+      min-height: 520px;
+      aspect-ratio: auto;
+    }
+    body.panel-collapsed .view-focus .camera-stage {
+      height: calc(100vh - 184px);
+      min-height: 580px;
+    }
+    .placeholder {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      color: #d5dbd3;
+      font-size: 14px;
+      text-align: center;
+      padding: 16px;
+    }
+    @media (max-width: 1180px) {
+      .camera-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      body.panel-collapsed .layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+      }
+      body.panel-collapsed .sidebar {
+        display: none;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .analysis-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .output-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+      .comparison-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .match-pair-preview {
+        grid-template-columns: 1fr;
+      }
+      .workspace-bar,
+      .header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .workspace-bar {
+        gap: 10px;
+      }
+      .view-focus .camera-stage {
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 16 / 9;
+      }
+    }
+    @media (max-width: 520px) {
+      .content {
+        padding: 14px 12px 20px;
+      }
+      .journal-head,
+      .workspace-tabs,
+      .output-tabs,
+      .run-select,
+      .pair-run-select {
+        width: 100%;
+      }
+      .output-tab-btn,
+      .workspace-tab {
+        flex: 1 1 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="section">
+        <h1>Re-ID</h1>
+        <div class="app-subtitle">WILDTRACK · камеры · outputs</div>
+      </div>
+
+      <details class="side-group" open>
+        <summary>
+          <span class="summary-stack">
+            <span class="summary-title">1. Загрузить данные</span>
+            <span class="summary-meta">WILDTRACK root</span>
+          </span>
+        </summary>
+        <div class="side-group-body">
+          <label class="section-label" for="rootInput">Папка WILDTRACK</label>
+          <input id="rootInput" class="field" placeholder="/path/to/Wildtrack">
+          <button id="loadBtn" title="Загрузить структуру WILDTRACK и открыть первый кадр">Загрузить датасет</button>
+        </div>
+      </details>
+
+      <details class="side-group" open>
+        <summary>
+          <span class="summary-stack">
+            <span class="summary-title">2. Настроить обработку</span>
+            <span class="summary-meta">источник, детекция, Re-ID</span>
+          </span>
+        </summary>
+        <div class="side-group-body">
+          <label class="section-label" for="sourceSelect">Источник кадров</label>
+          <select id="sourceSelect" class="field" disabled>
+            <option value="frames">Разметка WILDTRACK</option>
+            <option value="video">Видео из mp4</option>
+          </select>
+          <label class="section-label" for="modeSelect">Детекция</label>
+          <select id="modeSelect" class="field" disabled>
+            <option value="annotations">Annotations boxes</option>
+            <option value="yolo">YOLO detector</option>
+          </select>
+          <label class="section-label" for="embeddingModeSelect">Embedding model</label>
+          <select id="embeddingModeSelect" class="field">
+            <option value="reid" selected>OSNet Re-ID</option>
+            <option value="baseline">Baseline fallback</option>
+          </select>
+          <div class="compact-row">
+            <div>
+              <label class="section-label" for="similarityInput">Similarity threshold</label>
+              <input id="similarityInput" class="field" type="number" min="0" max="1" step="0.01" value="0.65">
+            </div>
+            <div>
+              <label class="section-label" for="topKInput">Top-k candidates</label>
+              <input id="topKInput" class="field" type="number" min="1" max="20" value="5">
+            </div>
+          </div>
+          <button id="applyReidBtn" class="alt" title="Применить настройки модели и пересчитать текущий кадр">Применить и пересчитать кадр</button>
+        </div>
+      </details>
+
+      <details class="side-group" open>
+        <summary>
+          <span class="summary-stack">
+            <span class="summary-title">3. Запустить обработку</span>
+            <span class="summary-meta">кадры, просмотр, batch</span>
+          </span>
+        </summary>
+        <div class="side-group-body">
+          <div class="inline-grid">
+            <button id="prevBtn" class="alt" disabled>Предыдущий кадр</button>
+            <button id="nextBtn" class="alt" disabled>Следующий кадр</button>
+          </div>
+          <div class="inline-grid">
+            <button id="playBtn" disabled>Запустить просмотр</button>
+            <button id="pauseBtn" class="alt" disabled>Остановить просмотр</button>
+          </div>
+          <div class="compact-row">
+            <div>
+              <label class="section-label" for="stepInput">Шаг кадров</label>
+              <input id="stepInput" class="field" type="number" min="1" value="300">
+            </div>
+            <div>
+              <label class="section-label" for="batchLimitInput">Кадров в batch</label>
+              <input id="batchLimitInput" class="field" type="number" min="1" max="200" value="20">
+            </div>
+          </div>
+          <button id="batchBtn" class="alt" disabled title="Доступно только для источника Видео">Обработать видео-пакет</button>
+          <div class="compact-row">
+            <div>
+              <label class="section-label" for="exportStartInput">Экспорт с кадра</label>
+              <input id="exportStartInput" class="field" type="number" min="0" value="0">
+            </div>
+            <div>
+              <label class="section-label" for="exportEndInput">Экспорт до кадра</label>
+              <input id="exportEndInput" class="field" type="number" min="0" placeholder="все">
+            </div>
+          </div>
+          <label class="section-label" for="exportStepInput">Шаг экспорта</label>
+          <input id="exportStepInput" class="field" type="number" min="1" value="1">
+          <button id="exportFramesBtn" class="alt" disabled title="Сохранить кадры с нарисованными боксами по папкам C1...C7">Сохранить кадры по камерам</button>
+        </div>
+      </details>
+
+      <details class="side-group" open>
+        <summary>
+          <span class="summary-stack">
+            <span class="summary-title">4. Проверить результат</span>
+            <span class="summary-meta">outputs, метрики, threshold</span>
+          </span>
+        </summary>
+        <div class="side-group-body">
+          <button id="refreshOutputsBtn" class="alt" disabled title="Заново прочитать файлы из outputs">Обновить панель outputs</button>
+          <button id="evaluateBtn" class="alt" title="Пересчитать TP, FP, FN, Precision, Recall, F1, Rank-1 и Rank-5">Пересчитать метрики</button>
+          <button id="calibrateBtn" class="alt" title="Проверить несколько similarity threshold и показать лучший F1">Подобрать threshold</button>
+        </div>
+      </details>
+
+      <details class="side-group" open>
+        <summary>
+          <span class="summary-stack">
+            <span class="summary-title">Статус</span>
+            <span class="summary-meta">текущая операция</span>
+          </span>
+        </summary>
+        <div class="side-group-body">
+          <div id="statusBox" class="meta">Готово к загрузке.</div>
+        </div>
+      </details>
+
+    </aside>
+
+    <main id="content" class="content view-grid">
+      <div class="workspace-bar">
+        <div class="workspace-title">
+          <button id="panelToggleBtn" class="icon-btn" type="button" aria-label="Скрыть меню">‹</button>
+          <div class="title-stack">
+            <h2 id="workspaceTitle">Камеры</h2>
+            <div id="sourceBadge" class="status-pill"><span class="status-dot"></span><span>Источник не загружен</span></div>
+          </div>
+        </div>
+        <div class="workspace-tabs" role="tablist" aria-label="Рабочие разделы">
+          <button class="workspace-tab active" type="button" data-workspace-tab="monitor">Камеры и outputs</button>
+          <button class="workspace-tab" type="button" data-workspace-tab="training">Обучение</button>
+        </div>
+      </div>
+      <div class="header">
+        <div id="frameIndicator" class="frame-indicator">Кадр: - / -</div>
+      </div>
+      <section id="camerasPanel" class="workspace-view active" data-workspace-panel="monitor">
+        <div class="stats-grid">
+          <div class="stat"><span id="totalObjectsStat" class="stat-value">0</span><span class="stat-label">объекты</span></div>
+          <div class="stat"><span id="uniqueIdsStat" class="stat-value">0</span><span class="stat-label">ID</span></div>
+          <div class="stat"><span id="activeCamerasStat" class="stat-value">0</span><span class="stat-label">камеры</span></div>
+          <div class="stat"><span id="timeStat" class="stat-value">-</span><span class="stat-label">время</span></div>
+        </div>
+        <div id="cameraGrid" class="camera-grid"></div>
+        <section id="outputsPanel" class="outputs-panel">
+          <div class="journal-head">
+            <span class="journal-head-main">
+              <span>Файлы и результаты outputs</span>
+            </span>
+            <select id="outputRunSelect" class="field run-select" aria-label="Запуск обработки">
+              <option value="">Текущий запуск</option>
+            </select>
+            <span id="outputsSummary">Нет данных</span>
+          </div>
+
+          <div class="output-tabs" role="tablist" aria-label="Разделы outputs">
+            <button class="output-tab-btn active" type="button" data-output-tab="overview">Обзор</button>
+            <button class="output-tab-btn" type="button" data-output-tab="pairs">Пары Re-ID</button>
+            <button class="output-tab-btn" type="button" data-output-tab="journal">Журнал</button>
+            <button class="output-tab-btn" type="button" data-output-tab="files">Файлы</button>
+            <button class="output-tab-btn" type="button" data-output-tab="report">Отчет</button>
+          </div>
+
+          <div id="outputTabOverview" class="output-tab-panel active" data-output-panel="overview">
+            <div class="output-grid">
+              <div class="stat"><span id="outDetectionsStat" class="stat-value">0</span><span class="stat-label">найдено людей</span></div>
+              <div class="stat"><span id="outMatchesStat" class="stat-value">0</span><span class="stat-label">строгих совпадений</span></div>
+              <div class="stat"><span id="outCropsStat" class="stat-value">0</span><span class="stat-label">вырезок</span></div>
+              <div class="stat"><span id="outEmbeddingsStat" class="stat-value">0</span><span class="stat-label">векторов</span></div>
+              <div class="stat"><span id="outMetricsStat" class="stat-value">0</span><span class="stat-label">строк метрик</span></div>
+              <div class="stat"><span id="outAvgTimeStat" class="stat-value">-</span><span class="stat-label">время/камера</span></div>
+            </div>
+            <div class="analysis-grid">
+              <div class="stat"><span id="evalPrecisionStat" class="stat-value">-</span><span class="stat-label">precision</span></div>
+              <div class="stat"><span id="evalRecallStat" class="stat-value">-</span><span class="stat-label">recall</span></div>
+              <div class="stat"><span id="evalF1Stat" class="stat-value">-</span><span class="stat-label">F1</span></div>
+              <div class="stat"><span id="evalRank1Stat" class="stat-value">-</span><span class="stat-label">rank-1</span></div>
+              <div class="stat"><span id="evalRank5Stat" class="stat-value">-</span><span class="stat-label">rank-5</span></div>
+              <div class="stat"><span id="evalTpStat" class="stat-value">-</span><span class="stat-label">TP</span></div>
+              <div class="stat"><span id="evalFpStat" class="stat-value">-</span><span class="stat-label">FP</span></div>
+              <div class="stat"><span id="evalFnStat" class="stat-value">-</span><span class="stat-label">FN</span></div>
+            </div>
+            <div id="calibrationPanel" class="calibration-list"></div>
+            <div id="comparisonPanel" class="comparison-panel"></div>
+            <div id="chartsPanel" class="chart-grid"></div>
+          </div>
+
+          <div id="outputTabPairs" class="output-tab-panel" data-output-panel="pairs">
+            <div class="pair-review">
+              <div class="pair-review-head">
+                <span id="pairCounter">Пары не загружены</span>
+                <select id="pairRunSelect" class="field pair-run-select" aria-label="Запуск поиска пар">
+                  <option value="all">Все запуски поиска</option>
+                </select>
+                <span class="pair-filter-group" aria-label="Фильтр пар">
+                  <button class="pair-filter active" type="button" data-pair-filter="all">Все</button>
+                  <button class="pair-filter" type="button" data-pair-filter="match">Match</button>
+                  <button class="pair-filter" type="button" data-pair-filter="candidate">Candidates</button>
+                  <button class="pair-filter" type="button" data-pair-filter="true">True</button>
+                  <button class="pair-filter" type="button" data-pair-filter="false">False</button>
+                  <button class="pair-filter" type="button" data-pair-filter="unknown">No GT</button>
+                </span>
+              </div>
+              <div id="pairStatsPanel" class="pair-stats"></div>
+              <div id="matchPairPreview" class="match-pair-preview">
+                <div class="empty-state">Нет сохраненных match-pair изображений.</div>
+              </div>
+              <div id="matchPairGrid" class="match-pair-grid"></div>
+            </div>
+          </div>
+
+          <div id="outputTabJournal" class="output-tab-panel" data-output-panel="journal">
+            <div class="journal-head">
+              <span class="journal-head-main">
+                <span>Последние записи detections и matches</span>
+                <select id="outputRowsSelect" class="field output-limit" aria-label="Сколько строк outputs показывать">
+                  <option value="20">20 строк</option>
+                  <option value="60" selected>60 строк</option>
+                  <option value="120">120 строк</option>
+                  <option value="all">Все</option>
+                </select>
+              </span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Запись</th>
+                    <th>Где</th>
+                    <th>ID</th>
+                    <th>Смысл</th>
+                  </tr>
+                </thead>
+                <tbody id="outputsTableBody">
+                  <tr><td colspan="4">Нет данных</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="outputTabFiles" class="output-tab-panel" data-output-panel="files">
+            <div id="outputsPath" class="output-path">outputs еще не прочитан</div>
+            <div id="outputFilesList" class="files-grid"></div>
+          </div>
+
+          <div id="outputTabReport" class="output-tab-panel" data-output-panel="report">
+            <div class="report-panel">
+              <div class="report-actions">
+                <a id="reportOpenLink" class="alt button-like" href="#" target="_blank" rel="noopener">Открыть HTML-отчет</a>
+                <span id="reportPathText" class="output-path">Отчет еще не сформирован</span>
+              </div>
+              <iframe id="reportFrame" class="report-frame" title="Отчет о тестировании"></iframe>
+            </div>
+          </div>
+        </section>
+      </section>
+      <section id="trainingPanel" class="workspace-view training-panel" data-workspace-panel="training">
+        <div class="training-flow">
+          <div class="training-step">
+            <strong>1. Crop dataset</strong>
+            <span>Собирает размеченные вырезки людей из WILDTRACK в train/query/gallery.</span>
+          </div>
+          <div class="training-step">
+            <strong>2. Fine-tune OSNet</strong>
+            <span>Запускает обучение в фоне. Лог и стадия обновляются без блокировки браузера.</span>
+          </div>
+          <div class="training-step">
+            <strong>3. Подключить веса</strong>
+            <span>После обучения web-пайплайн можно переключить на новый checkpoint.</span>
+          </div>
+        </div>
+        <div class="training-controls">
+          <div class="stat">
+            <strong>Dataset для обучения</strong>
+            <label class="section-label" for="reidDataDirInput">Re-ID crop dataset</label>
+            <input id="reidDataDirInput" class="field" value="data/reid_wildtrack">
+            <div class="compact-row">
+              <div>
+                <label class="section-label" for="trainFrameStepInput">Шаг кадров</label>
+                <input id="trainFrameStepInput" class="field" type="number" min="1" value="1">
+              </div>
+              <div>
+                <label class="section-label" for="trainRatioInput">Train split</label>
+                <input id="trainRatioInput" class="field" type="number" min="0.1" max="0.9" step="0.05" value="0.7">
+              </div>
+            </div>
+            <button id="buildReidDatasetBtn" class="alt" disabled>Собрать crop dataset</button>
+          </div>
+          <div class="stat">
+            <strong>Обучение и подключение весов</strong>
+            <label class="section-label" for="trainedWeightsInput">Файл обученных весов</label>
+            <input id="trainedWeightsInput" class="field" value="tmp/torch/checkpoints/osnet_x1_0_wildtrack_siamese.pt">
+            <label class="section-label" for="trainLossSelect">Режим обучения</label>
+            <select id="trainLossSelect" class="field">
+              <option value="siamese" selected>Siamese пары: shared OSNet + cosine loss</option>
+              <option value="triplet">OSNet triplet fine-tune</option>
+              <option value="softmax">OSNet classifier fine-tune</option>
+            </select>
+            <div class="compact-row">
+              <div>
+                <label class="section-label" for="trainEpochsInput">Epochs</label>
+                <input id="trainEpochsInput" class="field" type="number" min="0" value="5">
+              </div>
+              <div>
+                <label class="section-label" for="trainBatchInput">Batch</label>
+                <input id="trainBatchInput" class="field" type="number" min="1" value="8">
+              </div>
+            </div>
+            <label class="section-label" for="trainPairsInput">Siamese pairs per epoch</label>
+            <input id="trainPairsInput" class="field" type="number" min="2" step="2" value="4000">
+            <div class="inline-grid">
+              <button id="trainReidBtn" class="alt">Обучить модель</button>
+              <button id="useTrainedWeightsBtn" class="alt">Использовать эти веса</button>
+            </div>
+          </div>
+        </div>
+        <div class="output-grid">
+          <div class="stat"><span id="trainJobKindStat" class="stat-value">idle</span><span class="stat-label">задача</span></div>
+          <div class="stat"><span id="trainJobStatusStat" class="stat-value">idle</span><span class="stat-label">статус</span></div>
+          <div class="stat"><span id="trainProgressStat" class="stat-value">0%</span><span class="stat-label">прогресс</span></div>
+          <div class="stat"><span id="trainWeightsStat" class="stat-value">-</span><span class="stat-label">weights</span></div>
+          <div class="stat"><span id="trainLogPathStat" class="stat-value">-</span><span class="stat-label">log</span></div>
+          <div class="stat"><span id="trainReturnCodeStat" class="stat-value">-</span><span class="stat-label">return code</span></div>
+        </div>
+        <div class="training-dashboard">
+          <div class="stat">
+            <span id="trainProgressLabel" class="stat-label">Ожидание задачи</span>
+            <div class="progress-track"><div id="trainProgressFill" class="progress-fill"></div></div>
+            <div id="datasetBars" class="dataset-bars"></div>
+            <div id="trainCommandText" class="output-path">Команда еще не запускалась.</div>
+          </div>
+          <pre id="trainLogBox" class="train-log">Лог обучения появится здесь.</pre>
+          <div id="trainingMetricsPanel" class="training-metrics"></div>
+          <div id="trainingLossChart" class="training-loss-chart"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      root: "",
+      framesCount: 0,
+      videoFramesCount: 0,
+      videoFps: 0,
+      frameIndex: 0,
+      cameras: [],
+      videoCameras: [],
+      playTimer: null,
+      loading: false,
+      selectedCamera: null,
+      viewMode: "grid",
+      activeOutputTab: "overview",
+      activeWorkspaceTab: "monitor",
+      selectedOutputRun: "",
+      outputRuns: [],
+      comparisonRows: [],
+      pairFilter: "all",
+      pairStats: {},
+      selectedPairRun: "all",
+      selectedPairIndex: 0,
+      matchPairRuns: [],
+      matchPairs: [],
+      trainPollTimer: null
+    };
+
+    const rootInput = document.getElementById("rootInput");
+    const loadBtn = document.getElementById("loadBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const batchBtn = document.getElementById("batchBtn");
+    const exportFramesBtn = document.getElementById("exportFramesBtn");
+    const evaluateBtn = document.getElementById("evaluateBtn");
+    const calibrateBtn = document.getElementById("calibrateBtn");
+    const refreshOutputsBtn = document.getElementById("refreshOutputsBtn");
+    const stepInput = document.getElementById("stepInput");
+    const batchLimitInput = document.getElementById("batchLimitInput");
+    const exportStartInput = document.getElementById("exportStartInput");
+    const exportEndInput = document.getElementById("exportEndInput");
+    const exportStepInput = document.getElementById("exportStepInput");
+    const embeddingModeSelect = document.getElementById("embeddingModeSelect");
+    const similarityInput = document.getElementById("similarityInput");
+    const topKInput = document.getElementById("topKInput");
+    const applyReidBtn = document.getElementById("applyReidBtn");
+    const reidDataDirInput = document.getElementById("reidDataDirInput");
+    const trainFrameStepInput = document.getElementById("trainFrameStepInput");
+    const trainRatioInput = document.getElementById("trainRatioInput");
+    const buildReidDatasetBtn = document.getElementById("buildReidDatasetBtn");
+    const trainedWeightsInput = document.getElementById("trainedWeightsInput");
+    const trainLossSelect = document.getElementById("trainLossSelect");
+    const trainEpochsInput = document.getElementById("trainEpochsInput");
+    const trainBatchInput = document.getElementById("trainBatchInput");
+    const trainPairsInput = document.getElementById("trainPairsInput");
+    const trainReidBtn = document.getElementById("trainReidBtn");
+    const useTrainedWeightsBtn = document.getElementById("useTrainedWeightsBtn");
+    const sourceSelect = document.getElementById("sourceSelect");
+    const modeSelect = document.getElementById("modeSelect");
+    const statusBox = document.getElementById("statusBox");
+    const frameIndicator = document.getElementById("frameIndicator");
+    const cameraGrid = document.getElementById("cameraGrid");
+    const content = document.getElementById("content");
+    const panelToggleBtn = document.getElementById("panelToggleBtn");
+    const workspaceTitle = document.getElementById("workspaceTitle");
+    const sourceBadge = document.getElementById("sourceBadge");
+    const totalObjectsStat = document.getElementById("totalObjectsStat");
+    const uniqueIdsStat = document.getElementById("uniqueIdsStat");
+    const activeCamerasStat = document.getElementById("activeCamerasStat");
+    const timeStat = document.getElementById("timeStat");
+    const outputsSummary = document.getElementById("outputsSummary");
+    const outputsPath = document.getElementById("outputsPath");
+    const outputRunSelect = document.getElementById("outputRunSelect");
+    const outputsTableBody = document.getElementById("outputsTableBody");
+    const outputRowsSelect = document.getElementById("outputRowsSelect");
+    const outDetectionsStat = document.getElementById("outDetectionsStat");
+    const outMatchesStat = document.getElementById("outMatchesStat");
+    const outCropsStat = document.getElementById("outCropsStat");
+    const outEmbeddingsStat = document.getElementById("outEmbeddingsStat");
+    const outMetricsStat = document.getElementById("outMetricsStat");
+    const outAvgTimeStat = document.getElementById("outAvgTimeStat");
+    const evalPrecisionStat = document.getElementById("evalPrecisionStat");
+    const evalRecallStat = document.getElementById("evalRecallStat");
+    const evalF1Stat = document.getElementById("evalF1Stat");
+    const evalRank1Stat = document.getElementById("evalRank1Stat");
+    const evalRank5Stat = document.getElementById("evalRank5Stat");
+    const evalTpStat = document.getElementById("evalTpStat");
+    const evalFpStat = document.getElementById("evalFpStat");
+    const evalFnStat = document.getElementById("evalFnStat");
+    const calibrationPanel = document.getElementById("calibrationPanel");
+    const comparisonPanel = document.getElementById("comparisonPanel");
+    const chartsPanel = document.getElementById("chartsPanel");
+    const reportOpenLink = document.getElementById("reportOpenLink");
+    const reportPathText = document.getElementById("reportPathText");
+    const reportFrame = document.getElementById("reportFrame");
+    const matchPairGrid = document.getElementById("matchPairGrid");
+    const matchPairPreview = document.getElementById("matchPairPreview");
+    const pairStatsPanel = document.getElementById("pairStatsPanel");
+    const pairCounter = document.getElementById("pairCounter");
+    const pairRunSelect = document.getElementById("pairRunSelect");
+    const outputFilesList = document.getElementById("outputFilesList");
+    const outputTabButtons = Array.from(document.querySelectorAll(".output-tab-btn"));
+    const outputTabPanels = Array.from(document.querySelectorAll("[data-output-panel]"));
+    const workspaceTabButtons = Array.from(document.querySelectorAll(".workspace-tab"));
+    const workspacePanels = Array.from(document.querySelectorAll("[data-workspace-panel]"));
+    const pairFilterButtons = Array.from(document.querySelectorAll(".pair-filter"));
+    const trainJobKindStat = document.getElementById("trainJobKindStat");
+    const trainJobStatusStat = document.getElementById("trainJobStatusStat");
+    const trainProgressStat = document.getElementById("trainProgressStat");
+    const trainWeightsStat = document.getElementById("trainWeightsStat");
+    const trainLogPathStat = document.getElementById("trainLogPathStat");
+    const trainReturnCodeStat = document.getElementById("trainReturnCodeStat");
+    const trainProgressLabel = document.getElementById("trainProgressLabel");
+    const trainProgressFill = document.getElementById("trainProgressFill");
+    const datasetBars = document.getElementById("datasetBars");
+    const trainCommandText = document.getElementById("trainCommandText");
+    const trainLogBox = document.getElementById("trainLogBox");
+    const trainingMetricsPanel = document.getElementById("trainingMetricsPanel");
+    const trainingLossChart = document.getElementById("trainingLossChart");
+
+    function setStatus(text) {
+      statusBox.textContent = text;
+    }
+
+    function resetOutputsView() {
+      outDetectionsStat.textContent = "0";
+      outMatchesStat.textContent = "0";
+      outCropsStat.textContent = "0";
+      outEmbeddingsStat.textContent = "0";
+      outMetricsStat.textContent = "0";
+      outAvgTimeStat.textContent = "-";
+      outputsSummary.textContent = "Загрузите датасет";
+      outputsPath.textContent = "outputs еще не прочитан";
+      outputRunSelect.innerHTML = `<option value="">Текущий запуск</option>`;
+      outputsTableBody.innerHTML = `<tr><td colspan="4">Нет данных</td></tr>`;
+      outputFilesList.innerHTML = "";
+      comparisonPanel.innerHTML = "";
+      chartsPanel.innerHTML = "";
+      reportOpenLink.href = "#";
+      reportPathText.textContent = "Отчет еще не сформирован";
+      reportFrame.removeAttribute("src");
+      state.selectedOutputRun = "";
+      state.outputRuns = [];
+      state.comparisonRows = [];
+      state.matchPairs = [];
+      state.matchPairRuns = [];
+      state.pairStats = {};
+      state.selectedPairRun = "all";
+      state.selectedPairIndex = 0;
+      pairCounter.textContent = "Пары не загружены";
+      pairRunSelect.innerHTML = `<option value="all">Все запуски поиска</option>`;
+      pairStatsPanel.innerHTML = "";
+      matchPairPreview.innerHTML = `<div class="empty-state">Нет сохраненных match-pair изображений.</div>`;
+      matchPairGrid.innerHTML = "";
+      renderEvaluation({});
+      renderCalibration([]);
+    }
+
+    function setOutputTab(name) {
+      state.activeOutputTab = name;
+      outputTabButtons.forEach(button => {
+        const active = button.dataset.outputTab === name;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      outputTabPanels.forEach(panel => {
+        panel.classList.toggle("active", panel.dataset.outputPanel === name);
+      });
+      if (name === "pairs") renderMatchPairs(state.matchPairs);
+    }
+
+    function setWorkspaceTab(name) {
+      state.activeWorkspaceTab = name;
+      workspaceTitle.textContent = name === "training" ? "Обучение" : "Камеры";
+      workspaceTabButtons.forEach(button => {
+        const active = button.dataset.workspaceTab === name;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      workspacePanels.forEach(panel => {
+        panel.classList.toggle("active", panel.dataset.workspacePanel === name);
+      });
+    }
+
+    function setPairFilter(filter) {
+      state.pairFilter = filter;
+      state.selectedPairIndex = 0;
+      renderPairFilters();
+      renderMatchPairs(state.matchPairs);
+    }
+
+    function updateNav() {
+      const count = currentFramesCount();
+      prevBtn.disabled = !state.root || state.frameIndex <= 0;
+      nextBtn.disabled = !state.root || state.frameIndex >= count - 1;
+      playBtn.disabled = !state.root || state.frameIndex >= count - 1;
+      pauseBtn.disabled = !state.playTimer;
+      batchBtn.disabled = !state.root || sourceSelect.value !== "video";
+      exportFramesBtn.disabled = !state.root;
+      sourceSelect.disabled = !state.root;
+      modeSelect.disabled = !state.root;
+      refreshOutputsBtn.disabled = !state.root;
+      buildReidDatasetBtn.disabled = !state.root;
+    }
+
+    function currentFramesCount() {
+      return sourceSelect.value === "frames" ? state.framesCount : state.videoFramesCount;
+    }
+
+    function currentCameras() {
+      return sourceSelect.value === "frames" ? state.cameras : state.videoCameras;
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      content.classList.toggle("view-grid", mode === "grid");
+      content.classList.toggle("view-focus", mode === "focus");
+      updateCameraSelection();
+      window.requestAnimationFrame(redrawAllBoxes);
+    }
+
+    function toggleCameraFocus(cameraIndex) {
+      if (state.viewMode === "focus" && state.selectedCamera === cameraIndex) {
+        setViewMode("grid");
+        return;
+      }
+      state.selectedCamera = cameraIndex;
+      setViewMode("focus");
+      const card = cameraGrid.querySelector(`[data-camera-index="${cameraIndex}"]`);
+      if (card) card.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+
+    function updateCameraSelection() {
+      cameraGrid.querySelectorAll(".camera-card").forEach(card => {
+        const cameraIndex = Number(card.dataset.cameraIndex);
+        const selected = state.viewMode === "focus" && cameraIndex === state.selectedCamera;
+        card.classList.toggle("selected", selected);
+        const button = card.querySelector(".camera-expand-btn");
+        if (button) {
+          const focused = selected && state.viewMode === "focus";
+          button.textContent = focused ? "×" : "↗";
+          button.setAttribute("aria-label", focused ? "Вернуться к сетке" : "Открыть камеру крупно");
+          button.title = focused ? "Вернуться к сетке" : "Открыть крупно";
+        }
+      });
+    }
+
+    function buildCameraCards() {
+      cameraGrid.innerHTML = "";
+      const cameras = currentCameras();
+      if (!cameras.length) return;
+      if (state.selectedCamera === null || !cameras.some(camera => camera.index === state.selectedCamera)) {
+        state.selectedCamera = cameras[0].index;
+      }
+
+      cameras.forEach(camera => {
+        const card = document.createElement("section");
+        card.className = "camera-card";
+        card.dataset.cameraIndex = String(camera.index);
+        card.innerHTML = `
+          <div class="camera-title">
+            <span class="camera-title-main"><span>${camera.name}</span></span>
+            <span class="camera-actions">
+              <span class="camera-count">0</span>
+              <button class="camera-expand-btn" type="button" aria-label="Открыть камеру крупно" title="Открыть крупно">↗</button>
+            </span>
+          </div>
+          <div class="camera-stage">
+            <div class="placeholder">Кадр еще не загружен</div>
+          </div>
+          <div class="camera-meta">Нет данных</div>
+        `;
+        card.querySelector(".camera-expand-btn").addEventListener("click", event => {
+          event.stopPropagation();
+          toggleCameraFocus(camera.index);
+        });
+        cameraGrid.appendChild(card);
+      });
+      updateCameraSelection();
+    }
+
+    function readableId(value) {
+      if (value === null || value === undefined || value === "") return "?";
+      const text = String(value);
+      const parts = text.match(/\d+/g);
+      return parts && parts.length ? parts[parts.length - 1] : text;
+    }
+
+    function boxLabel(det) {
+      return `№${readableId(det.global_id)}(${readableId(det.track_id)})`;
+    }
+
+    function drawCameraBoxes(card) {
+      const stage = card.querySelector(".camera-stage");
+      const img = stage ? stage.querySelector("img") : null;
+      if (!stage || !img || !img.complete) return;
+      stage.querySelectorAll(".box").forEach(item => item.remove());
+
+      const detections = card._detections || [];
+      const naturalWidth = img.naturalWidth || 1;
+      const naturalHeight = img.naturalHeight || 1;
+      const displayedWidth = img.clientWidth || stage.clientWidth;
+      const displayedHeight = img.clientHeight || stage.clientHeight;
+      const scale = Math.min(displayedWidth / naturalWidth, displayedHeight / naturalHeight);
+      if (!Number.isFinite(scale) || scale <= 0) return;
+      const drawWidth = naturalWidth * scale;
+      const drawHeight = naturalHeight * scale;
+      const offsetX = (displayedWidth - drawWidth) / 2;
+      const offsetY = (displayedHeight - drawHeight) / 2;
+
+      detections.forEach(det => {
+        const xmin = Math.max(0, Math.min(naturalWidth, Number(det.xmin)));
+        const ymin = Math.max(0, Math.min(naturalHeight, Number(det.ymin)));
+        const xmax = Math.max(0, Math.min(naturalWidth, Number(det.xmax)));
+        const ymax = Math.max(0, Math.min(naturalHeight, Number(det.ymax)));
+        if (![xmin, ymin, xmax, ymax].every(Number.isFinite) || xmax <= xmin || ymax <= ymin) return;
+        const box = document.createElement("div");
+        box.className = "box";
+        box.style.left = `${offsetX + xmin * scale}px`;
+        box.style.top = `${offsetY + ymin * scale}px`;
+        box.style.width = `${(xmax - xmin) * scale}px`;
+        box.style.height = `${(ymax - ymin) * scale}px`;
+
+        const tag = document.createElement("div");
+        tag.className = "label";
+        tag.textContent = boxLabel(det);
+        box.appendChild(tag);
+        stage.appendChild(box);
+      });
+    }
+
+    function redrawAllBoxes() {
+      cameraGrid.querySelectorAll(".camera-card").forEach(drawCameraBoxes);
+    }
+
+    window.addEventListener("resize", () => window.requestAnimationFrame(redrawAllBoxes));
+
+    function renderFrame(data) {
+      frameIndicator.textContent = `Кадр: ${data.frame_index + 1} / ${data.frames_count} (frame_id=${data.frame_id})`;
+      state.frameIndex = data.frame_index;
+      if (sourceSelect.value !== "frames") {
+        state.videoFramesCount = data.frames_count;
+        state.videoFps = data.fps || state.videoFps;
+      } else {
+        state.framesCount = data.frames_count;
+      }
+      updateNav();
+
+      currentCameras().forEach(camera => {
+        const card = cameraGrid.querySelector(`[data-camera-index="${camera.index}"]`);
+        if (!card) return;
+        const stage = card.querySelector(".camera-stage");
+        const meta = card.querySelector(".camera-meta");
+        const count = card.querySelector(".camera-count");
+        const image = data.images[String(camera.index)];
+        const detections = data.detections[String(camera.index)] || [];
+        card._detections = detections;
+        if (count) count.textContent = `${detections.length}`;
+
+        if (!image) {
+          stage.innerHTML = `<div class="placeholder">Для этого кадра изображение не найдено</div>`;
+          meta.textContent = "Нет изображения";
+          return;
+        }
+
+        stage.innerHTML = "";
+        const img = document.createElement("img");
+        img.alt = image.name;
+        img.onload = () => drawCameraBoxes(card);
+        img.src = image.url;
+        stage.appendChild(img);
+        if (img.complete && img.naturalWidth > 0) window.requestAnimationFrame(() => drawCameraBoxes(card));
+
+        meta.textContent = `${image.name} · ${detections.length} объектов`;
+      });
+      renderFrameStats(data);
+      window.requestAnimationFrame(redrawAllBoxes);
+    }
+
+    function renderFrameStats(data) {
+      const perCamera = [];
+      const globalToCameras = new Map();
+      let total = 0;
+      Object.entries(data.detections || {}).forEach(([cameraIndex, detections]) => {
+        total += detections.length;
+        perCamera.push(`C${Number(cameraIndex) + 1}: ${detections.length}`);
+        detections.forEach(det => {
+          if (!det.global_id) return;
+          if (!globalToCameras.has(det.global_id)) globalToCameras.set(det.global_id, new Set());
+          globalToCameras.get(det.global_id).add(`C${Number(cameraIndex) + 1}`);
+        });
+      });
+
+      const currentIds = new Set(globalToCameras.keys());
+      totalObjectsStat.textContent = String(total);
+      uniqueIdsStat.textContent = String(currentIds.size);
+      activeCamerasStat.textContent = String(perCamera.length);
+      timeStat.textContent = state.videoFps && sourceSelect.value !== "frames"
+        ? `${(data.frame_index / state.videoFps).toFixed(1)}s`
+        : "-";
+      sourceBadge.querySelector("span:last-child").textContent = `${sourceSelect.options[sourceSelect.selectedIndex].textContent} / ${data.mode}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function renderOutputs(data) {
+      const records = data.records || {};
+      const fileCounts = data.file_counts || {};
+      const summary = data.summary || {};
+      outDetectionsStat.textContent = String(records.detections || 0);
+      outMatchesStat.textContent = String(records.matches || 0);
+      outCropsStat.textContent = String(fileCounts.crops || 0);
+      outEmbeddingsStat.textContent = String(fileCounts.embeddings || 0);
+      outMetricsStat.textContent = String(records.metrics_rows || 0);
+      outAvgTimeStat.textContent = summary.avg_processing_time !== undefined
+        ? `${Number(summary.avg_processing_time).toFixed(3)}s`
+        : "-";
+      outputsSummary.textContent = `${records.frames || 0} кадров · ${records.cameras || 0} камер · ${records.unique_tracks || 0} tracks`;
+      outputsPath.textContent = data.output_dir || "outputs";
+      state.outputRuns = Array.isArray(data.processing_runs) ? data.processing_runs.slice() : [];
+      state.comparisonRows = Array.isArray(data.comparison) ? data.comparison.slice() : [];
+      state.selectedOutputRun = data.selected_run_id || state.selectedOutputRun || "";
+      renderOutputRunSelect();
+      renderEvaluation(data.evaluation || {});
+      renderCalibration(data.calibration || []);
+      renderComparison(state.comparisonRows);
+      renderCharts(data.charts || {});
+      renderReport(data.report || {});
+      const previousTopPair = state.matchPairs[0]?.url || "";
+      state.matchPairRuns = Array.isArray(data.match_pair_runs) ? data.match_pair_runs.slice() : [];
+      state.matchPairs = Array.isArray(data.match_pairs) ? data.match_pairs.slice() : [];
+      state.pairStats = data.pair_stats || {};
+      renderPairRunSelect();
+      renderPairFilters();
+      renderPairStats();
+      if ((state.matchPairs[0]?.url || "") !== previousTopPair) {
+        state.selectedPairIndex = 0;
+      }
+      if (state.activeOutputTab === "pairs") renderMatchPairs(state.matchPairs);
+      else {
+        pairCounter.textContent = state.matchPairs.length ? `Всего ${state.matchPairs.length}` : "Пары не загружены";
+        matchPairPreview.innerHTML = `<div class="empty-state">Откройте вкладку пар для просмотра.</div>`;
+        matchPairGrid.innerHTML = "";
+      }
+      renderOutputFiles(data);
+
+      const events = [
+        ...(data.recent_detections || []).map((item, index) => ({ type: "detection", item, index })),
+        ...(data.recent_matches || []).map((item, index) => ({ type: "match", item, index })),
+      ].sort((a, b) => {
+        const frameDiff = frameSortKey(eventFrameId(a.item)) - frameSortKey(eventFrameId(b.item));
+        if (frameDiff !== 0) return frameDiff;
+        const typeDiff = (a.type === "detection" ? 0 : 1) - (b.type === "detection" ? 0 : 1);
+        return typeDiff || a.index - b.index;
+      });
+      const limitValue = outputRowsSelect.value;
+      const limit = limitValue === "all" ? events.length : Number(limitValue);
+      const visibleEvents = events.slice(Math.max(0, events.length - limit));
+      const rows = visibleEvents.map(event => {
+        if (event.type === "detection") return detectionRow(event.item);
+        return matchRow(event.item);
+      });
+
+      if (!rows.length) {
+        rows.push(`<tr><td colspan="4">outputs пока пустой. Обработайте кадр или batch.</td></tr>`);
+      }
+      outputsTableBody.innerHTML = rows.join("");
+    }
+
+    function percent(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? `${(number * 100).toFixed(1)}%` : "-";
+    }
+
+    function formatRunDate(value) {
+      const number = Number(value);
+      if (!Number.isFinite(number) || number <= 0) return "без даты";
+      return new Date(number * 1000).toLocaleString("ru-RU", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+    }
+
+    function formatBytes(value) {
+      const bytes = Number(value || 0);
+      if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+    }
+
+    function renderOutputFiles(data) {
+      const files = data.files || {};
+      const fileCounts = data.file_counts || {};
+      const cards = Object.entries(files).map(([name, file]) => `
+        <article class="file-card">
+          <strong>${escapeHtml(name)}</strong>
+          <span>${file.exists ? "есть" : "нет"} · ${formatBytes(file.size)}</span>
+          <code title="${escapeHtml(file.path || "")}">${escapeHtml(file.path || "-")}</code>
+        </article>
+      `);
+      cards.push(`
+        <article class="file-card">
+          <strong>generated assets</strong>
+          <span>crops=${fileCounts.crops || 0} · embeddings=${fileCounts.embeddings || 0}</span>
+          <span>pairs=${fileCounts.match_pairs || 0} · TP=${fileCounts.true_positive_pairs || 0} · FP=${fileCounts.false_positive_pairs || 0}</span>
+        </article>
+      `);
+      outputFilesList.innerHTML = cards.join("");
+    }
+
+    function renderEvaluation(evaluation) {
+      evalPrecisionStat.textContent = percent(evaluation.Precision);
+      evalRecallStat.textContent = percent(evaluation.Recall);
+      evalF1Stat.textContent = percent(evaluation["F1-score"]);
+      evalRank1Stat.textContent = percent(evaluation["Rank-1"]);
+      evalRank5Stat.textContent = percent(evaluation["Rank-5"]);
+      evalTpStat.textContent = evaluation.TP ?? "-";
+      evalFpStat.textContent = evaluation.FP ?? "-";
+      evalFnStat.textContent = evaluation.FN ?? "-";
+    }
+
+    function renderOutputRunSelect() {
+      const selected = state.selectedOutputRun || "";
+      const options = state.outputRuns.map(run => {
+        const params = run.search_params || {};
+        const model = params.model_path ? params.model_path.split("/").pop() : (params.model_name || "default");
+        const label = `${formatRunDate(run.created_at)} · ${run.run_id} · ${model} · th=${Number(params.similarity_threshold ?? 0).toFixed(2)} · top_k=${params.top_k ?? "-"}`;
+        return `<option value="${escapeHtml(run.run_id)}">${escapeHtml(label)}</option>`;
+      });
+      outputRunSelect.innerHTML = options.length ? options.join("") : `<option value="">Нет сохраненных запусков</option>`;
+      if (state.outputRuns.some(run => run.run_id === selected)) {
+        outputRunSelect.value = selected;
+      }
+    }
+
+    function renderComparison(rows) {
+      if (!rows.length) {
+        comparisonPanel.innerHTML = "";
+        return;
+      }
+      const sorted = rows.slice().sort((a, b) => Number(b["F1-score"] || 0) - Number(a["F1-score"] || 0));
+      comparisonPanel.innerHTML = `
+        <div class="secondary-title">Сравнение запусков для отчета</div>
+        ${sorted.map(row => {
+          const f1 = Number(row["F1-score"] || 0);
+          const precision = Number(row.Precision || 0);
+          const recall = Number(row.Recall || 0);
+          const rank1 = Number(row["Rank-1"] || 0);
+          return `
+            <div class="comparison-row">
+              <span>${escapeHtml(row.run_id || "-")}</span>
+              <span>
+                <span>${escapeHtml(row.model || "-")} · th=${escapeHtml(row.threshold ?? "-")} · top_k=${escapeHtml(row.top_k ?? "-")}</span>
+                <span class="comparison-bar"><span class="comparison-fill" style="width:${Math.max(1, Math.min(100, f1 * 100))}%"></span></span>
+              </span>
+              <strong>F1 ${percent(f1)}</strong>
+              <span>P ${percent(precision)}</span>
+              <span>R ${percent(recall)}</span>
+              <span>R1 ${percent(rank1)}</span>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function renderHistogram(title, bins) {
+      if (!Array.isArray(bins) || !bins.length) return "";
+      const maxCount = Math.max(1, ...bins.map(bin => Number(bin.count || 0)));
+      return `
+        <div class="chart-box">
+          <div class="secondary-title">${escapeHtml(title)}</div>
+          <div class="mini-bars">
+            ${bins.map(bin => {
+              const height = Math.max(2, Number(bin.count || 0) / maxCount * 100);
+              const label = `${Number(bin.from).toFixed(2)}-${Number(bin.to).toFixed(2)}: ${bin.count}`;
+              return `<span class="mini-bar" title="${escapeHtml(label)}" style="height:${height}%"></span>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCountChart(title, rows) {
+      const items = Array.isArray(rows)
+        ? rows
+        : Object.entries(rows || {}).map(([label, value]) => ({ label, value }));
+      if (!items.length) return "";
+      const numericValues = items.map(item => Number(item.value || 0)).filter(Number.isFinite);
+      const maxValue = Math.max(1, ...numericValues);
+      return `
+        <div class="chart-box">
+          <div class="secondary-title">${escapeHtml(title)}</div>
+          ${items.map(item => {
+            const numericValue = Number(item.value || 0);
+            const width = Number.isFinite(numericValue) ? Math.max(1, numericValue / maxValue * 100) : 1;
+            return `
+              <div class="count-row">
+                <span>${escapeHtml(item.label)}</span>
+                <span class="comparison-bar"><span class="comparison-fill" style="width:${width}%"></span></span>
+                <strong>${escapeHtml(item.value)}</strong>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderCharts(charts) {
+      const stats = charts.stats || {};
+      const statsHtml = renderCountChart("Статистика распределений", [
+        { label: "sim mean", value: formatNumber(stats.similarity?.mean) },
+        { label: "sim std", value: formatNumber(stats.similarity?.std) },
+        { label: "dist mean", value: formatNumber(stats.distance?.mean) },
+        { label: "dist std", value: formatNumber(stats.distance?.std) },
+        { label: "time mean", value: formatNumber(stats.processing_time?.mean) },
+        { label: "time std", value: formatNumber(stats.processing_time?.std) },
+      ]);
+      const html = [
+        statsHtml,
+        renderHistogram("Гистограмма similarity", charts.similarity_histogram),
+        renderHistogram("Гистограмма distance", charts.distance_histogram),
+        renderHistogram("Время обработки", charts.processing_time_histogram),
+        renderCountChart("Статусы пар", charts.status_counts),
+        renderCountChart("Пары камер", charts.camera_pairs),
+      ].filter(Boolean).join("");
+      chartsPanel.innerHTML = html;
+    }
+
+    function renderReport(report) {
+      const url = report.url || "";
+      const path = report.path || "";
+      reportOpenLink.href = url || "#";
+      reportOpenLink.classList.toggle("disabled", !url);
+      reportPathText.textContent = path || "Отчет еще не сформирован";
+      if (url) {
+        reportFrame.src = `${url}&v=${Date.now()}`;
+      } else {
+        reportFrame.removeAttribute("src");
+      }
+    }
+
+    function renderCalibration(rows) {
+      if (!rows.length) {
+        calibrationPanel.innerHTML = "";
+        return;
+      }
+      const best = rows.reduce((current, item) => Number(item["F1-score"] || 0) > Number(current["F1-score"] || 0) ? item : current, rows[0]);
+      calibrationPanel.innerHTML = rows.map(item => {
+        const f1 = Number(item["F1-score"] || 0);
+        const width = Math.max(2, Math.min(100, f1 * 100));
+        const threshold = Number(item.similarity_threshold).toFixed(2);
+        const marker = item === best ? " • best" : "";
+        return `
+          <div class="calibration-row">
+            <span>${threshold}</span>
+            <span class="calibration-bar"><span class="calibration-fill" style="width:${width}%"></span></span>
+            <span>${(f1 * 100).toFixed(1)}%${marker}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function pairStatus(item) {
+      const type = item.kind === "candidate" ? "candidate" : "match";
+      if (item.gt_status === "true") return `${type} · true`;
+      if (item.gt_status === "false") return `${type} · false`;
+      return type;
+    }
+
+    function pairTitle(item) {
+      return `${item.query_camera_id}:${item.query_track_id} → ${item.matched_camera_id}:${item.matched_track_id}`;
+    }
+
+    function renderPairRunSelect() {
+      const current = state.selectedPairRun || "all";
+      const options = [`<option value="all">Все запуски поиска</option>`].concat(
+        state.matchPairRuns.map(run => {
+          const params = run.search_params || {};
+          const model = params.model_path ? params.model_path.split("/").pop() : (params.model_name || "default");
+          const label = `${formatRunDate(run.created_at)} · ${run.run_id} · ${model} · th=${Number(params.similarity_threshold ?? 0).toFixed(2)} · top_k=${params.top_k ?? "-"}`;
+          return `<option value="${escapeHtml(run.run_id)}">${escapeHtml(label)}</option>`;
+        })
+      );
+      pairRunSelect.innerHTML = options.join("");
+      const hasCurrent = current === "all" || state.matchPairRuns.some(run => run.run_id === current);
+      state.selectedPairRun = hasCurrent ? current : "all";
+      pairRunSelect.value = state.selectedPairRun;
+    }
+
+    function currentPairCounts() {
+      const pairs = state.selectedPairRun === "all"
+        ? state.matchPairs
+        : state.matchPairs.filter(item => item.pair_run_id === state.selectedPairRun);
+      return {
+        all: pairs.length,
+        match: pairs.filter(item => item.kind === "match").length,
+        candidate: pairs.filter(item => item.kind === "candidate").length,
+        true: pairs.filter(item => item.gt_status === "true").length,
+        false: pairs.filter(item => item.gt_status === "false").length,
+        unknown: pairs.filter(item => item.gt_status === "unknown").length,
+      };
+    }
+
+    function renderPairFilters() {
+      const counts = currentPairCounts();
+      const labels = {
+        all: "Все",
+        match: "Приняты threshold",
+        candidate: "Ниже threshold",
+        true: "GT верно",
+        false: "GT ошибка",
+        unknown: "Без GT",
+      };
+      pairFilterButtons.forEach(button => {
+        const filter = button.dataset.pairFilter;
+        const count = counts[filter] ?? 0;
+        button.textContent = `${labels[filter] || filter} ${count}`;
+        button.classList.toggle("active", filter === state.pairFilter);
+      });
+    }
+
+    function renderPairStats() {
+      const counts = currentPairCounts();
+      const sims = state.matchPairs
+        .map(item => Number(item.similarity))
+        .filter(Number.isFinite);
+      const mean = sims.length ? sims.reduce((sum, value) => sum + value, 0) / sims.length : null;
+      const variance = mean === null ? null : sims.reduce((sum, value) => sum + (value - mean) ** 2, 0) / sims.length;
+      const std = variance === null ? null : Math.sqrt(variance);
+      const notes = [];
+      if (counts.unknown > 0) {
+        notes.push(`${counts.unknown} пар без GT: для них нельзя определить True/False.`);
+      }
+      if (mean !== null && std !== null && mean > 0.98 && std < 0.02) {
+        notes.push(`Similarity почти не различается: mean=${mean.toFixed(3)}, std=${std.toFixed(3)}.`);
+      }
+      pairStatsPanel.innerHTML = `
+        <div class="pair-stat"><strong>${counts.all}</strong><span>сохраненных пар</span></div>
+        <div class="pair-stat"><strong>${counts.match}</strong><span>приняты threshold</span></div>
+        <div class="pair-stat"><strong>${counts.candidate}</strong><span>ниже threshold</span></div>
+        <div class="pair-stat"><strong>${counts.true}</strong><span>GT верно</span></div>
+        <div class="pair-stat"><strong>${counts.false}</strong><span>GT ошибка</span></div>
+        <div class="pair-stat"><strong>${counts.unknown}</strong><span>без GT</span></div>
+        ${notes.length ? `<div class="pair-note">${notes.map(escapeHtml).join("<br>")}</div>` : ""}
+      `;
+    }
+
+    function formatPairSearchParams(item) {
+      const params = item.search_params || {};
+      const model = params.model_path ? params.model_path.split("/").pop() : (params.model_name || "-");
+      const similarity = Number(params.similarity_threshold);
+      const distance = Number(params.distance_threshold);
+      return {
+        runId: item.pair_run_id || "-",
+        mode: params.embedding_mode || "-",
+        model,
+        modelPath: params.model_path || params.model_name || "-",
+        metric: params.metric || "-",
+        similarity: Number.isFinite(similarity) ? similarity.toFixed(2) : "-",
+        distance: Number.isFinite(distance) ? distance.toFixed(2) : "-",
+        topK: params.top_k ?? "-",
+      };
+    }
+
+    function visibleMatchPairs() {
+      const byRun = state.selectedPairRun === "all"
+        ? state.matchPairs
+        : state.matchPairs.filter(item => item.pair_run_id === state.selectedPairRun);
+      if (state.pairFilter === "match") return byRun.filter(item => item.kind === "match");
+      if (state.pairFilter === "candidate") return byRun.filter(item => item.kind === "candidate");
+      if (state.pairFilter === "true") return byRun.filter(item => item.gt_status === "true");
+      if (state.pairFilter === "false") return byRun.filter(item => item.gt_status === "false");
+      if (state.pairFilter === "unknown") return byRun.filter(item => item.gt_status === "unknown");
+      return byRun;
+    }
+
+    function pairFrameValue(frameId, url) {
+      const label = escapeHtml(frameId || "-");
+      if (!url) return label;
+      return `<a class="pair-frame-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${label}</a>`;
+    }
+
+    function pairFrameActions(item) {
+      const links = [];
+      if (item.query_frame_url) {
+        links.push(`<a href="${escapeHtml(item.query_frame_url)}" target="_blank" rel="noopener">Открыть query кадр</a>`);
+      }
+      if (item.matched_frame_url) {
+        links.push(`<a href="${escapeHtml(item.matched_frame_url)}" target="_blank" rel="noopener">Открыть match кадр</a>`);
+      }
+      return links.length ? `<div class="pair-frame-actions">${links.join("")}</div>` : "";
+    }
+
+    function renderMatchPairs(items) {
+      if (items !== state.matchPairs) {
+        state.matchPairs = Array.isArray(items) ? items.slice() : [];
+      }
+      const visibleItems = visibleMatchPairs();
+      renderPairStats();
+      renderPairFilters();
+      if (!state.matchPairs.length) {
+        pairCounter.textContent = "Пары не загружены";
+        matchPairPreview.innerHTML = `<div class="empty-state">Нет сохраненных match-pair изображений.</div>`;
+        matchPairGrid.innerHTML = "";
+        return;
+      }
+      if (!visibleItems.length) {
+        pairCounter.textContent = `0 из ${state.matchPairs.length}`;
+        matchPairPreview.innerHTML = `<div class="empty-state">Для выбранного фильтра нет пар.</div>`;
+        matchPairGrid.innerHTML = "";
+        return;
+      }
+
+      state.selectedPairIndex = Math.max(0, Math.min(state.selectedPairIndex, visibleItems.length - 1));
+      const selected = visibleItems[state.selectedPairIndex];
+      const selectedDistance = Number(selected.distance);
+      const selectedSimilarity = Number(selected.similarity);
+      const search = formatPairSearchParams(selected);
+      pairCounter.textContent = `${state.selectedPairIndex + 1} из ${visibleItems.length} · всего ${state.matchPairs.length}`;
+      matchPairPreview.innerHTML = `
+        <div class="match-pair-preview-media">
+          <img src="${escapeHtml(selected.url)}" alt="selected match pair">
+        </div>
+        <div class="match-pair-preview-info">
+          <div class="match-pair-preview-title">${escapeHtml(pairTitle(selected))}</div>
+          <div class="pair-kv">
+            <span>query frame</span><strong>${pairFrameValue(selected.query_frame_id, selected.query_frame_url)}</strong>
+            <span>match frame</span><strong>${pairFrameValue(selected.matched_frame_id, selected.matched_frame_url)}</strong>
+            <span>global id</span><strong>${escapeHtml(readableId(selected.query_global_id))} → ${escapeHtml(readableId(selected.matched_global_id))}</strong>
+            <span>person id</span><strong>${escapeHtml(readableId(selected.query_person_id))} → ${escapeHtml(readableId(selected.matched_person_id))}</strong>
+            <span>similarity</span><strong>${Number.isFinite(selectedSimilarity) ? selectedSimilarity.toFixed(3) : "-"}</strong>
+            <span>distance</span><strong>${Number.isFinite(selectedDistance) ? selectedDistance.toFixed(3) : "-"}</strong>
+            <span>status</span><strong>${pairStatus(selected)}</strong>
+            <span>run</span><strong>${escapeHtml(search.runId)}</strong>
+            <span>model</span><strong>${escapeHtml(search.modelPath)}</strong>
+            <span>params</span><strong>${escapeHtml(search.mode)} · ${escapeHtml(search.metric)} · th=${escapeHtml(search.similarity)} · d=${escapeHtml(search.distance)} · top_k=${escapeHtml(search.topK)}</strong>
+            <span>query</span><strong>${escapeHtml(selected.query_camera_id)} · track ${escapeHtml(selected.query_track_id)}</strong>
+            <span>match</span><strong>${escapeHtml(selected.matched_camera_id)} · track ${escapeHtml(selected.matched_track_id)}</strong>
+          </div>
+          ${pairFrameActions(selected)}
+        </div>
+      `;
+
+      matchPairGrid.innerHTML = visibleItems.map((item, index) => {
+        const distance = Number(item.distance);
+        const similarity = Number(item.similarity);
+        const search = formatPairSearchParams(item);
+        return `
+          <button class="match-pair ${index === state.selectedPairIndex ? "active" : ""}" type="button" data-pair-index="${index}" title="Показать эту пару крупно">
+            <img src="${escapeHtml(item.url)}" alt="match pair" loading="lazy">
+            <div class="match-pair-meta">
+              <span class="match-pair-title">${escapeHtml(pairTitle(item))}</span>
+              <span>${escapeHtml(search.model)} · th=${escapeHtml(search.similarity)} · top_k=${escapeHtml(search.topK)}</span>
+              <span>frame ${escapeHtml(item.query_frame_id || "-")} → ${escapeHtml(item.matched_frame_id || "-")}</span>
+              <span>${pairStatus(item)} · sim=${Number.isFinite(similarity) ? similarity.toFixed(3) : "-"} · d=${Number.isFinite(distance) ? distance.toFixed(3) : "-"}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function frameSortKey(frameId) {
+      const text = String(frameId ?? "");
+      const parts = text.match(/\d+/g);
+      return parts && parts.length ? Number(parts[parts.length - 1]) : 0;
+    }
+
+    function eventFrameId(item) {
+      return item.frame_id || item.query_frame_id || item.matched_frame_id || "";
+    }
+
+    function detectionRow(item) {
+        const bbox = Array.isArray(item.bbox)
+          ? item.bbox.map(value => Number(value).toFixed(0)).join(", ")
+          : "-";
+        return `
+          <tr>
+            <td><span class="secondary-title">Обнаружение</span></td>
+            <td>кадр ${escapeHtml(item.frame_id)} · ${escapeHtml(item.camera_id)}</td>
+            <td>№${escapeHtml(readableId(item.global_id))}(${escapeHtml(readableId(item.track_id))})</td>
+            <td>рамка человека [${bbox}]</td>
+          </tr>
+        `;
+    }
+
+    function matchRow(item) {
+        const best = item.best_match || item;
+        const queryCamera = item.query_camera_id || item.camera_id || "-";
+        const queryFrame = item.query_frame_id || item.frame_id || "-";
+        const queryTrack = item.query_track_id || item.track_id || "-";
+        const matchedCamera = best.camera_id || item.matched_camera_id || "-";
+        const matchedFrame = best.frame_id || item.matched_frame_id || "-";
+        const matchedTrack = best.track_id || item.matched_track_id || "-";
+        const distance = Number(best.distance);
+        const similarity = Number(best.similarity);
+        return `
+          <tr>
+            <td><span class="secondary-title">Сопоставление</span></td>
+            <td>${escapeHtml(queryFrame)} · ${escapeHtml(queryCamera)} → ${escapeHtml(matchedFrame)} · ${escapeHtml(matchedCamera)}</td>
+            <td>${escapeHtml(readableId(queryTrack))} → ${escapeHtml(readableId(matchedTrack))}</td>
+            <td>${item.is_match ? "match" : "candidate"} · distance=${Number.isFinite(distance) ? distance.toFixed(3) : "-"} · similarity=${Number.isFinite(similarity) ? similarity.toFixed(3) : "-"}</td>
+          </tr>
+        `;
+    }
+
+    async function loadOutputs({ silent = false } = {}) {
+      if (!state.root) {
+        resetOutputsView();
+        updateNav();
+        if (!silent) setStatus("Сначала загрузите датасет.");
+        return;
+      }
+      const previousText = refreshOutputsBtn.textContent;
+      refreshOutputsBtn.disabled = true;
+      refreshOutputsBtn.textContent = "Читаю outputs...";
+      if (!silent) setStatus("Читаю outputs...");
+      try {
+        const params = new URLSearchParams({ t: String(Date.now()) });
+        if (state.selectedOutputRun) params.set("run_id", state.selectedOutputRun);
+        const response = await fetch(`/api/outputs?${params}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          const message = data.error || "Не удалось прочитать outputs";
+          outputsSummary.textContent = message;
+          if (!silent) setStatus(message);
+          return;
+        }
+        renderOutputs(data);
+        if (!silent) setStatus("outputs обновлен.");
+      } catch (err) {
+        const message = `Не удалось обновить outputs: ${err}`;
+        outputsSummary.textContent = message;
+        if (!silent) setStatus(message);
+      } finally {
+        refreshOutputsBtn.textContent = previousText;
+        updateNav();
+      }
+    }
+
+    async function loadDataset() {
+      const root = rootInput.value.trim();
+      if (!root) {
+        setStatus("Укажите путь к датасету.");
+        return;
+      }
+
+      setStatus("Загрузка...");
+      const response = await fetch(`/api/load?${new URLSearchParams({ root })}`);
+      const data = await response.json();
+      if (!data.ok) {
+        setStatus(data.error || "Не удалось загрузить датасет.");
+        return;
+      }
+
+      state.root = data.root;
+      state.cameras = data.cameras;
+      state.framesCount = data.frames_count;
+      state.frameIndex = 0;
+      state.selectedCamera = null;
+      exportStartInput.value = "0";
+      exportEndInput.value = String(Math.max(0, data.frames_count - 1));
+      exportStepInput.value = "1";
+      resetOutputsView();
+      setViewMode("grid");
+      if (Array.isArray(data.pipeline_modes) && data.pipeline_modes.length) {
+        modeSelect.innerHTML = "";
+        data.pipeline_modes.forEach(mode => {
+          const option = document.createElement("option");
+          option.value = mode;
+          option.textContent = mode;
+          modeSelect.appendChild(option);
+        });
+        if (data.pipeline_modes.includes("annotations")) {
+          modeSelect.value = "annotations";
+        }
+      }
+      await loadVideoMetadata(data.root);
+      buildCameraCards();
+      setStatus(`${data.frames_count} кадров · ${data.cameras.length} камер`);
+      await loadFrame(0);
+      await loadOutputs({ silent: true });
+    }
+
+    async function loadVideoMetadata(root) {
+      const response = await fetch(`/api/video/load?${new URLSearchParams({ root })}`);
+      const data = await response.json();
+      if (!data.ok) {
+        state.videoFramesCount = 0;
+        state.videoCameras = [];
+        return;
+      }
+      state.videoFramesCount = data.frames_count;
+      state.videoFps = data.fps || 0;
+      state.videoCameras = data.cameras;
+    }
+
+    async function loadFrame(index) {
+      if (!state.root || state.loading) return;
+      state.loading = true;
+      const count = currentFramesCount();
+      const boundedIndex = Math.max(0, Math.min(count - 1, index));
+      setStatus(`Кадр ${index + 1}...`);
+      try {
+        const endpoint = sourceSelect.value === "frames" ? "/api/frame" : "/api/video/frame";
+        const mode = modeSelect.value;
+        const response = await fetch(`${endpoint}?${new URLSearchParams({ root: state.root, index: String(boundedIndex), mode })}`);
+        const data = await response.json();
+        if (!data.ok) {
+          setStatus(data.error || "Не удалось загрузить кадр.");
+          stopPlayback();
+          return;
+        }
+        renderFrame(data);
+        state.selectedOutputRun = "";
+        await loadOutputs({ silent: true });
+        const warnings = Array.isArray(data.warnings) && data.warnings.length
+          ? `\nПредупреждения:\n${data.warnings.join("\n")}`
+          : "";
+        setStatus(`${data.frame_id} · ${data.mode}${warnings}`);
+      } finally {
+        state.loading = false;
+      }
+    }
+
+    function startPlayback() {
+      if (!state.root || state.playTimer) return;
+      state.playTimer = window.setInterval(() => {
+        if (state.loading) return;
+        const step = Math.max(1, Number(stepInput.value) || 1);
+        const nextIndex = state.frameIndex + step;
+        if (nextIndex >= currentFramesCount()) {
+          stopPlayback();
+          return;
+        }
+        loadFrame(nextIndex).catch(err => {
+          setStatus(String(err));
+          stopPlayback();
+        });
+      }, 900);
+      updateNav();
+    }
+
+    async function processBatch() {
+      if (!state.root || sourceSelect.value !== "video") return;
+      stopPlayback();
+      const step = Math.max(1, Number(stepInput.value) || 1);
+      const limit = Math.max(1, Math.min(200, Number(batchLimitInput.value) || 20));
+      setStatus(`Batch: ${limit} · шаг ${step}`);
+      batchBtn.disabled = true;
+      try {
+        const response = await fetch(`/api/video/batch?${new URLSearchParams({
+          root: state.root,
+          start: String(state.frameIndex),
+          limit: String(limit),
+          step: String(step),
+          mode: modeSelect.value,
+          force: "1",
+          reset: "1"
+        })}`);
+        const data = await response.json();
+        if (!data.ok) {
+          setStatus(data.error || "Не удалось выполнить пакетную обработку.");
+          return;
+        }
+        setStatus(`Готово: ${data.count} · далее ${data.next_start}`);
+        state.selectedOutputRun = "";
+        await loadOutputs({ silent: true });
+      } finally {
+        updateNav();
+      }
+    }
+
+    async function exportLabeledFrames() {
+      if (!state.root) return;
+      stopPlayback();
+      const count = currentFramesCount();
+      const start = Math.max(0, Number(exportStartInput.value) || 0);
+      const endValue = exportEndInput.value.trim();
+      const end = endValue === "" ? Math.max(0, count - 1) : Math.max(0, Number(endValue) || 0);
+      const step = Math.max(1, Number(exportStepInput.value) || 1);
+      const total = end >= start ? Math.floor((end - start) / step) + 1 : 0;
+      if (!total) {
+        setStatus("Диапазон экспорта пустой.");
+        return;
+      }
+      const previousText = exportFramesBtn.textContent;
+      exportFramesBtn.disabled = true;
+      exportFramesBtn.textContent = "Сохраняю...";
+      setStatus(`Экспорт кадров: ${total} · ${sourceSelect.value} · ${modeSelect.value}`);
+      try {
+        const params = new URLSearchParams({
+          root: state.root,
+          source: sourceSelect.value,
+          mode: modeSelect.value,
+          start: String(start),
+          end: String(end),
+          step: String(step)
+        });
+        const response = await fetch(`/api/export/frames?${params}`);
+        const data = await response.json();
+        if (!data.ok) {
+          setStatus(data.error || "Не удалось экспортировать кадры.");
+          return;
+        }
+        const result = data.export || {};
+        const warnings = Array.isArray(result.warnings) && result.warnings.length
+          ? ` · предупреждений: ${result.warnings.length}`
+          : "";
+        setStatus(`Экспорт готов: ${result.saved_images || 0} изображений · ${result.output_dir || "-"}${warnings}`);
+      } finally {
+        exportFramesBtn.textContent = previousText;
+        updateNav();
+      }
+    }
+
+    async function applyReidSettings() {
+      const params = new URLSearchParams({
+        embedding_mode: embeddingModeSelect.value,
+        similarity_threshold: String(Number(similarityInput.value) || 0.65),
+        top_k: String(Math.max(1, Number(topKInput.value) || 5))
+      });
+      setStatus("Применяю Re-ID настройки...");
+      const response = await fetch(`/api/reid/config?${params}`);
+      const data = await response.json();
+      if (!data.ok) {
+        setStatus(data.error || "Не удалось применить Re-ID настройки.");
+        return;
+      }
+      similarityInput.value = Number(data.similarity_threshold).toFixed(2);
+      topKInput.value = String(data.top_k);
+      setStatus(`${data.embedding_mode} · ${data.metric} · threshold=${Number(data.similarity_threshold).toFixed(2)} · top_k=${data.top_k}`);
+      if (state.root) await loadFrame(state.frameIndex);
+    }
+
+    async function buildReidDataset() {
+      if (!state.root) {
+        setStatus("Сначала загрузите датасет WILDTRACK.");
+        return;
+      }
+      buildReidDatasetBtn.disabled = true;
+      setWorkspaceTab("training");
+      setStatus("Собираю Re-ID crop dataset...");
+      try {
+        const response = await fetch(`/api/reid/build-dataset?${new URLSearchParams({
+          root: state.root,
+          output_dir: reidDataDirInput.value.trim() || "data/reid_wildtrack",
+          frame_step: String(Math.max(1, Number(trainFrameStepInput.value) || 1)),
+          train_ratio: String(Math.min(0.9, Math.max(0.1, Number(trainRatioInput.value) || 0.7))),
+          clear: "1"
+        })}`);
+        const data = await response.json();
+        if (!data.ok) {
+          setStatus(data.error || "Не удалось собрать Re-ID dataset.");
+          return;
+        }
+        renderTrainingJob(data.job || {});
+        setStatus("Сбор Re-ID dataset запущен в фоне.");
+        startTrainingPolling();
+      } finally {
+        updateNav();
+      }
+    }
+
+    async function trainReidModel() {
+      const loss = trainLossSelect.value || "siamese";
+      const defaultWeights = loss === "siamese"
+        ? "tmp/torch/checkpoints/osnet_x1_0_wildtrack_siamese.pt"
+        : "tmp/torch/checkpoints/osnet_x1_0_wildtrack.pt";
+      trainReidBtn.disabled = true;
+      setWorkspaceTab("training");
+      setStatus(loss === "siamese" ? "Обучаю Siamese OSNet на парах crop..." : "Обучаю OSNet. Это может занять долго...");
+      try {
+        const response = await fetch(`/api/reid/train?${new URLSearchParams({
+          data_root: reidDataDirInput.value.trim() || "data/reid_wildtrack",
+          output_weights: trainedWeightsInput.value.trim() || defaultWeights,
+          max_epoch: String(Math.max(0, Number(trainEpochsInput.value) || 0)),
+          batch_size: String(Math.max(1, Number(trainBatchInput.value) || 8)),
+          pairs_per_epoch: String(Math.max(2, Number(trainPairsInput.value) || 4000)),
+          loss
+        })}`);
+        const data = await response.json();
+        if (!data.ok) {
+          setStatus(data.error || "Обучение Re-ID не выполнено.");
+          return;
+        }
+        if (data.job && data.job.weights_path) trainedWeightsInput.value = data.job.weights_path;
+        renderTrainingJob(data.job || {});
+        setStatus(loss === "siamese" ? "Siamese обучение запущено в фоне." : "Обучение OSNet запущено в фоне.");
+        startTrainingPolling();
+      } finally {
+        trainReidBtn.disabled = false;
+      }
+    }
+
+    function renderTrainingJob(job = {}) {
+      const progress = job.progress || {};
+      const percent = Math.max(0, Math.min(100, Number(progress.percent || 0)));
+      trainJobKindStat.textContent = job.kind || "idle";
+      trainJobStatusStat.textContent = job.status || "idle";
+      trainProgressStat.textContent = `${percent}%`;
+      trainWeightsStat.textContent = job.weights_path ? job.weights_path.split("/").pop() : "-";
+      trainLogPathStat.textContent = job.log_path ? job.log_path.split("/").pop() : "-";
+      trainReturnCodeStat.textContent = job.returncode ?? "-";
+      trainProgressLabel.textContent = progress.label || "Ожидание задачи";
+      trainProgressFill.style.width = `${percent}%`;
+      renderDatasetBars(job.dataset_meta || {});
+      trainCommandText.textContent = Array.isArray(job.command) && job.command.length
+        ? job.command.join(" ")
+        : "Команда еще не запускалась.";
+      trainLogBox.textContent = Array.isArray(job.log_tail) && job.log_tail.length
+        ? job.log_tail.join("\n")
+        : "Лог обучения появится здесь.";
+      renderTrainingMetrics(job.training_params || {}, job.training_metrics || {});
+      if (!job.running) {
+        buildReidDatasetBtn.disabled = !state.root;
+        trainReidBtn.disabled = false;
+      }
+    }
+
+    function formatNumber(value, digits = 4) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number.toFixed(digits) : "-";
+    }
+
+    function renderTrainingMetrics(params, metrics) {
+      const lossStats = metrics.loss_stats || {};
+      const cards = [
+        ["режим", params.mode || "-"],
+        ["epochs", params.max_epoch ?? "-"],
+        ["batch", params.batch_size ?? "-"],
+        ["lr", params.lr ?? "-"],
+        ["pairs/epoch", params.pairs_per_epoch ?? "-"],
+        ["best loss", formatNumber(metrics.best_loss)],
+        ["last loss", formatNumber(metrics.last_loss)],
+        ["loss std", formatNumber(lossStats.std)],
+      ];
+      trainingMetricsPanel.innerHTML = cards.map(([label, value]) => `
+        <div class="stat">
+          <span class="stat-value">${escapeHtml(value)}</span>
+          <span class="stat-label">${escapeHtml(label)}</span>
+        </div>
+      `).join("");
+
+      const points = Array.isArray(metrics.points) ? metrics.points : [];
+      if (!points.length) {
+        trainingLossChart.innerHTML = `<div class="secondary-title">Loss появится после первой строки обучения</div>`;
+        return;
+      }
+      const values = points.map(point => Number(point.loss)).filter(Number.isFinite);
+      const minValue = Math.min(...values);
+      const maxValue = Math.max(...values);
+      const span = Math.max(0.000001, maxValue - minValue);
+      trainingLossChart.innerHTML = `
+        <div class="secondary-title">Loss curve</div>
+        <div class="mini-bars">
+          ${points.slice(-80).map(point => {
+            const loss = Number(point.loss);
+            const normalized = Number.isFinite(loss) ? (loss - minValue) / span : 0;
+            const height = Math.max(2, (1 - normalized) * 100);
+            return `<span class="mini-bar" title="epoch ${escapeHtml(point.epoch)} step ${escapeHtml(point.step)} loss=${formatNumber(loss)}" style="height:${height}%"></span>`;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderDatasetBars(meta) {
+      const rows = [
+        ["train", Number(meta.train_images || 0)],
+        ["query", Number(meta.query_images || 0)],
+        ["gallery", Number(meta.gallery_images || 0)]
+      ];
+      const max = Math.max(1, ...rows.map(([, value]) => value));
+      datasetBars.innerHTML = rows.map(([label, value]) => `
+        <div class="dataset-bar">
+          <span>${label}</span>
+          <span class="dataset-bar-track"><span class="dataset-bar-fill" style="width:${Math.round(value / max * 100)}%"></span></span>
+          <strong>${value}</strong>
+        </div>
+      `).join("");
+    }
+
+    async function refreshTrainingStatus() {
+      try {
+        const response = await fetch(`/api/reid/job-status?t=${Date.now()}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!data.ok) return;
+        renderTrainingJob(data.job || {});
+        if (!(data.job || {}).running && state.trainPollTimer) {
+          window.clearInterval(state.trainPollTimer);
+          state.trainPollTimer = null;
+        }
+      } catch (err) {
+        console.warn("Training status is not available", err);
+      }
+    }
+
+    function startTrainingPolling() {
+      refreshTrainingStatus();
+      if (state.trainPollTimer) return;
+      state.trainPollTimer = window.setInterval(refreshTrainingStatus, 1800);
+    }
+
+    async function useTrainedWeights() {
+      const modelPath = trainedWeightsInput.value.trim();
+      if (!modelPath) {
+        setStatus("Укажите файл обученных весов.");
+        return;
+      }
+      const params = new URLSearchParams({
+        embedding_mode: "reid",
+        similarity_threshold: String(Number(similarityInput.value) || 0.65),
+        top_k: String(Math.max(1, Number(topKInput.value) || 5)),
+        model_path: modelPath
+      });
+      setStatus("Подключаю обученные веса...");
+      const response = await fetch(`/api/reid/config?${params}`);
+      const data = await response.json();
+      if (!data.ok) {
+        setStatus(data.error || "Не удалось подключить веса.");
+        return;
+      }
+      embeddingModeSelect.value = "reid";
+      setStatus(`Подключены веса: ${data.model_path || modelPath}`);
+      if (state.root) await loadFrame(state.frameIndex);
+    }
+
+    async function loadReidSettings() {
+      try {
+        const response = await fetch(`/api/reid/config?t=${Date.now()}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok || !data.ok) return;
+        embeddingModeSelect.value = data.embedding_mode || embeddingModeSelect.value;
+        similarityInput.value = Number(data.similarity_threshold || 0.65).toFixed(2);
+        topKInput.value = String(data.top_k || 5);
+      } catch (err) {
+        console.warn("Re-ID settings are not available", err);
+      }
+    }
+
+    async function runEvaluation() {
+      setStatus("Считаю evaluation...");
+      const params = new URLSearchParams({ t: String(Date.now()) });
+      if (state.selectedOutputRun) params.set("run_id", state.selectedOutputRun);
+      const response = await fetch(`/api/evaluate?${params}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!data.ok) {
+        setStatus(data.error || "Evaluation не выполнен.");
+        return;
+      }
+      renderEvaluation(data.evaluation || {});
+      await loadOutputs({ silent: true });
+      setStatus("Evaluation готов.");
+    }
+
+    async function runCalibration() {
+      setStatus("Калибрую threshold...");
+      const params = new URLSearchParams({ thresholds: "0.50,0.55,0.60,0.65,0.70,0.75,0.80,0.85" });
+      if (state.selectedOutputRun) params.set("run_id", state.selectedOutputRun);
+      const response = await fetch(`/api/calibrate?${params}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!data.ok) {
+        setStatus(data.error || "Калибровка не выполнена.");
+        return;
+      }
+      renderCalibration(data.calibration || []);
+      await loadOutputs({ silent: true });
+      setStatus("Калибровка готова.");
+    }
+
+    function stopPlayback() {
+      if (state.playTimer) {
+        window.clearInterval(state.playTimer);
+        state.playTimer = null;
+      }
+      updateNav();
+    }
+
+    loadBtn.addEventListener("click", () => loadDataset().catch(err => setStatus(String(err))));
+    panelToggleBtn.addEventListener("click", () => {
+      document.body.classList.toggle("panel-collapsed");
+      panelToggleBtn.textContent = document.body.classList.contains("panel-collapsed")
+        ? "›"
+        : "‹";
+      panelToggleBtn.setAttribute(
+        "aria-label",
+        document.body.classList.contains("panel-collapsed") ? "Показать меню" : "Скрыть меню"
+      );
+    });
+    prevBtn.addEventListener("click", () => {
+      stopPlayback();
+      loadFrame(state.frameIndex - Math.max(1, Number(stepInput.value) || 1)).catch(err => setStatus(String(err)));
+    });
+    nextBtn.addEventListener("click", () => {
+      stopPlayback();
+      loadFrame(state.frameIndex + Math.max(1, Number(stepInput.value) || 1)).catch(err => setStatus(String(err)));
+    });
+    playBtn.addEventListener("click", startPlayback);
+    pauseBtn.addEventListener("click", stopPlayback);
+    batchBtn.addEventListener("click", () => processBatch().catch(err => setStatus(String(err))));
+    exportFramesBtn.addEventListener("click", () => exportLabeledFrames().catch(err => setStatus(String(err))));
+    applyReidBtn.addEventListener("click", () => applyReidSettings().catch(err => setStatus(String(err))));
+    buildReidDatasetBtn.addEventListener("click", () => buildReidDataset().catch(err => setStatus(String(err))));
+    trainLossSelect.addEventListener("change", () => {
+      const isSiamese = trainLossSelect.value === "siamese";
+      trainPairsInput.disabled = !isSiamese;
+      if (!trainedWeightsInput.value.trim() || /osnet_x1_0_wildtrack(_siamese)?\.pt$/.test(trainedWeightsInput.value.trim())) {
+        trainedWeightsInput.value = isSiamese
+          ? "tmp/torch/checkpoints/osnet_x1_0_wildtrack_siamese.pt"
+          : "tmp/torch/checkpoints/osnet_x1_0_wildtrack.pt";
+      }
+    });
+    trainReidBtn.addEventListener("click", () => trainReidModel().catch(err => setStatus(String(err))));
+    useTrainedWeightsBtn.addEventListener("click", () => useTrainedWeights().catch(err => setStatus(String(err))));
+    evaluateBtn.addEventListener("click", () => runEvaluation().catch(err => setStatus(String(err))));
+    calibrateBtn.addEventListener("click", () => runCalibration().catch(err => setStatus(String(err))));
+    refreshOutputsBtn.addEventListener("click", () => loadOutputs());
+    outputRunSelect.addEventListener("change", () => {
+      state.selectedOutputRun = outputRunSelect.value || "";
+      state.selectedPairIndex = 0;
+      loadOutputs({ silent: true });
+    });
+    outputRowsSelect.addEventListener("change", () => loadOutputs({ silent: true }));
+    outputTabButtons.forEach(button => {
+      button.addEventListener("click", () => setOutputTab(button.dataset.outputTab));
+    });
+    workspaceTabButtons.forEach(button => {
+      button.addEventListener("click", () => setWorkspaceTab(button.dataset.workspaceTab));
+    });
+    pairFilterButtons.forEach(button => {
+      button.addEventListener("click", () => setPairFilter(button.dataset.pairFilter));
+    });
+    pairRunSelect.addEventListener("change", () => {
+      state.selectedPairRun = pairRunSelect.value || "all";
+      state.selectedPairIndex = 0;
+      renderMatchPairs(state.matchPairs);
+    });
+    matchPairGrid.addEventListener("click", event => {
+      const button = event.target.closest("[data-pair-index]");
+      if (!button) return;
+      state.selectedPairIndex = Number(button.dataset.pairIndex) || 0;
+      renderMatchPairs(state.matchPairs);
+    });
+    modeSelect.addEventListener("change", () => {
+      stopPlayback();
+      loadFrame(state.frameIndex).catch(err => setStatus(String(err)));
+    });
+    sourceSelect.addEventListener("change", () => {
+      stopPlayback();
+      modeSelect.disabled = false;
+      state.frameIndex = 0;
+      state.selectedCamera = null;
+      exportStartInput.value = "0";
+      exportEndInput.value = String(Math.max(0, currentFramesCount() - 1));
+      setViewMode("grid");
+      buildCameraCards();
+      loadFrame(0).catch(err => setStatus(String(err)));
+    });
+    setViewMode("grid");
+    setWorkspaceTab("monitor");
+    setOutputTab("overview");
+    loadReidSettings();
+    refreshTrainingStatus();
+    resetOutputsView();
+    updateNav();
+  </script>
+</body>
+</html>
